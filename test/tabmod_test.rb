@@ -1,0 +1,61 @@
+require "minitest/autorun"
+require "open3"
+require "rbconfig"
+require "tmpdir"
+require "fileutils"
+
+class TabmodTest < Minitest::Test
+  ROOT = File.expand_path("..", __dir__)
+  SCRIPT = File.join(ROOT, "tabmod")
+
+  # Runs tabmod in interactive mode on one line; returns [translated, stderr].
+  def translate(line, *args)
+    out, err, status = Open3.capture3(RbConfig.ruby, SCRIPT, *args, stdin_data: "#{line}\n\n", chdir: ROOT)
+    assert status.success?, err
+    [out.lines[1].to_s.chomp, err]
+  end
+
+  # Runs tabmod on a file; returns [output file contents, stderr].
+  def process(content, *args)
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "song.txt")
+      File.binwrite(input, content)
+      _, err, status = Open3.capture3(RbConfig.ruby, SCRIPT, "--file=#{input}", *args, chdir: ROOT)
+      assert status.success?, err
+      [File.binread(File.join(dir, "song-modified.txt")), err]
+    end
+  end
+
+  # #6
+  def test_shifting_below_the_lowest_note_marks_x_instead_of_wrapping
+    out, err = translate("+1 -1 +2", "--shift=-3")
+    assert_equal "X  X  X ", out
+    assert_includes err, "-1"
+  end
+
+  def test_each_note_is_shifted_only_once
+    assert_equal "+1 -1 +2", translate("+2 -2'' -2", "--shift=-2")[0]
+  end
+
+  def test_unlisted_note_is_left_alone_with_a_warning
+    out, err = translate("-3' +4", "--shift=1")
+    assert_equal "-3' -4", out
+    assert_includes err, "-3'"
+  end
+
+  def test_diatonic_draw_two_is_shifted_as_blow_three
+    assert_equal "-3''", translate("-2", "-d", "--shift=1")[0]
+  end
+
+  def test_shifting_the_sample_song_changes_only_the_notes
+    sample = File.binread(File.join(ROOT, "wanderC.txt"))
+    out, _ = process(sample, "--shift=1")
+    notes = /[+\-]\d+'*|X */
+    assert_equal sample.split(notes, -1), out.split(notes, -1)
+    assert_includes out, " -5 -6 -7  -5 -7 +7 -8 +7\n I  wonder as  I  wander\n"
+  end
+
+  def test_missing_final_newline_is_preserved
+    assert_equal "+4 la\nend", process("-3 la\nend", "--shift=1")[0]
+  end
+end

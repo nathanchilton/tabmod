@@ -1,7 +1,6 @@
 #!/usr/bin/env ruby
 require "optparse"
 require "json"
-require "pry-nav"
 
 @settings = {
   harp_type: "Melody Maker G",
@@ -51,6 +50,9 @@ OptionParser.new { |parser|
 @lookup_table = JSON.parse(File.read("harptab_note_lookup.json"))[@settings[:harp_type]]["note_list"]
 @note_list = @lookup_table.keys
 
+# A whole indicator, including bend marks, so "+1" never matches inside "+10".
+NOTE_PATTERN = /[+\-]\d+['o]*/
+
 def find_notes_used(line)
   # binding.pry
   @notes_used ||= {}
@@ -68,31 +70,37 @@ def fix_assumed_direction(line)
   explicit_direction
 end
 
+def shift_note(indicator)
+  location = @note_list.find_index(indicator)
+  if location.nil?
+    warn "tabmod: #{indicator} is not in the #{@settings[:harp_type]} note list; left unshifted"
+    return indicator
+  end
+
+  new_location = location + @settings[:shift]
+  # A negative index would count from the end of the list, so check for it.
+  if new_location.between?(0, @note_list.length - 1)
+    @note_list[new_location]
+  else
+    warn "tabmod: #{indicator} shifted by #{@settings[:shift]} is off the harp; wrote X"
+    "X" + (" " * (indicator.length - 1))
+  end
+end
+
 def mod_line(text)
   translation = fix_assumed_direction(text)
 
+  # On a diatonic harp, -2 and +3 are the same note.
+  # For the sake of simplicity, we're picking one,
+  # so that the list of notes can easily be shifted up/down.
+  if @settings[:harp_type].downcase.include?("diatonic")
+    translation = translation.gsub(/-2(?=[^'o]|$)/, "+3")
+  end
+
   if @settings[:shift]
-
-    iteration_list = @settings[:shift] > 0 ? @note_list.reverse : @note_list
-    first_item = true
-    iteration_list.each do |indicator|
-      if first_item
-        first_item = false
-        next
-      end
-      old_value_location = @note_list.find_index(indicator)
-      new_value_location = old_value_location + @settings[:shift]
-      new_value =  @note_list[new_value_location] ?  @note_list[new_value_location] : "X" + (" " * (indicator.length - 1))
-      translation = translation.gsub(/(#{"\\" + indicator})(?=[^'o\d]+|$)/, new_value)
-    end
-
+    # A single pass, so that a shifted note is never shifted again.
+    translation = translation.gsub(NOTE_PATTERN) { |indicator| shift_note(indicator) }
   else
-    # On a diatonic harp, -2 and +3 are the same note.
-    # For the sake of simplicity, we're picking one,
-    # so that the list of notes can easily be shifted up/down.
-    if @settings[:harp_type].downcase.include?("diatonic")
-      translation = translation.gsub(/\-2[^'o]/, "+3")
-    end
     @lookup_table.each_pair do |key, value|
       translation = translation.gsub(/(#{"\\" + key})(?=[^'o\d]+|$)/, value)
     end
@@ -120,13 +128,18 @@ if @settings[:input_file]
   File.open(new_path, "w") do |f|
     File.readlines(old_path).each do |line|
       if /(\-|\+)\d+/.match?(line)
-        f.puts mod_line(line)
-        f.puts line unless @settings[:shift]
+        if @settings[:shift]
+          f.write mod_line(line)
+        else
+          f.puts mod_line(line)
+          f.write line
+        end
       else
-        f.puts line
+        f.write line
       end
     end
     if @settings[:summarize] && !@notes_used.empty?
+      f.puts unless File.read(old_path).end_with?("\n")
       f.puts
       f.puts "Notes/Holes Used:"
       # binding.pry
