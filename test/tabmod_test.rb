@@ -58,4 +58,18 @@ class TabmodTest < Minitest::Test
   def test_missing_final_newline_is_preserved
     assert_equal "+4 la\nend", process("-3 la\nend", "--shift=1")[0]
   end
+
+  # #7
+  def test_lowest_note_is_shifted_down_to_x
+    assert_equal "X ", translate("+1", "--shift=-1")[0]
+  end
+
+  def test_highest_note_is_shifted_up_to_x
+    assert_equal "X  ", translate("+10", "--shift=1")[0]
+  end
+
+  def test_lowest_and_highest_notes_shift_inwards
+    assert_equal "-1", translate("+1", "--shift=1")[0]
+    assert_equal "+10'", translate("+10", "--shift=-1")[0]
+  end
 end
