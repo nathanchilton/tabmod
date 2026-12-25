@@ -88,4 +88,17 @@ class TabmodTest < Minitest::Test
     out, _ = process("+10\n", "--summarize")
     assert_equal "Notes/Holes Used:\n  C \n +10\n", out[/Notes.*/m]
   end
+
+  # #9
+  def test_runs_from_another_directory_through_a_symlink
+    Dir.mktmpdir do |dir|
+      bin = File.join(dir, "bin")
+      Dir.mkdir(bin)
+      File.symlink(SCRIPT, File.join(bin, "tabmod"))
+      env = { "PATH" => "#{bin}:#{File.dirname(RbConfig.ruby)}:#{ENV["PATH"]}" }
+      out, err, status = Open3.capture3(env, "tabmod", stdin_data: "+4\n\n", chdir: dir)
+      assert status.success?, err
+      assert_equal " C", out.lines[1].chomp
+    end
+  end
 end

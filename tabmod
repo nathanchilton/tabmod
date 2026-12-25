@@ -48,7 +48,7 @@ OptionParser.new { |parser|
   end
 }.parse!
 
-@lookup_table = JSON.parse(File.read("harptab_note_lookup.json"))[@settings[:harp_type]]["note_list"]
+@lookup_table = JSON.parse(File.read(File.join(__dir__, "harptab_note_lookup.json")))[@settings[:harp_type]]["note_list"]
 @note_list = @lookup_table.keys
 
 # A whole indicator, including bend marks, so "+1" never matches inside "+10".
