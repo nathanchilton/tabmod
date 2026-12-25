@@ -101,4 +101,22 @@ class TabmodTest < Minitest::Test
       assert_equal " C", out.lines[1].chomp
     end
   end
+
+  # #10
+  def test_space_before_an_unsigned_number_is_kept
+    assert_equal " G  C", translate("-2 4")[0]
+    assert_equal "+4 -4", translate("-3 4", "--shift=1")[0]
+  end
+
+  def test_numbers_beyond_the_harp_are_not_split
+    assert_equal " C 12 times", translate("+4 12 times")[0]
+  end
+
+  def test_final_diatonic_draw_two_is_translated
+    assert_equal " G  B  G", translate("-2 -3 -2", "-d")[0]
+  end
+
+  def test_diatonic_draw_two_keeps_the_following_character
+    assert_equal " G B", translate("-2-3", "-d")[0]
+  end
 end

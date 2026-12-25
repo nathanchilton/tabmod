@@ -64,7 +64,7 @@ end
 def fix_assumed_direction(line)
   explicit_direction = line
   (1..10).each do |i|
-    explicit_direction = explicit_direction.gsub(/\s#{i}/, "+#{i}")
+    explicit_direction = explicit_direction.gsub(/(?<=\s)#{i}(?!\d)/, "+#{i}")
   end
 
   explicit_direction
@@ -94,7 +94,7 @@ def mod_line(text)
   # For the sake of simplicity, we're picking one,
   # so that the list of notes can easily be shifted up/down.
   if @settings[:harp_type].downcase.include?("diatonic")
-    translation = translation.gsub(/-2(?=[^'o]|$)/, "+3")
+    translation = translation.gsub(/-2(?!['o\d])/, "+3")
   end
 
   if @settings[:shift]
