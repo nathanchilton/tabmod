@@ -72,4 +72,20 @@ class TabmodTest < Minitest::Test
     assert_equal "-1", translate("+1", "--shift=1")[0]
     assert_equal "+10'", translate("+10", "--shift=-1")[0]
   end
+
+  # #8
+  def test_summarize_with_shift_lists_the_shifted_holes
+    out, _ = process("+4 -4\n", "--shift=1", "--summarize")
+    assert_equal "-4 +5\n\nNotes/Holes Used:\n -4 +5\n", out
+  end
+
+  def test_summarize_a_file_without_tabs
+    assert_equal "just lyrics\n", process("just lyrics\n", "--summarize")[0]
+    assert_equal "just lyrics\n", process("just lyrics\n", "--shift=1", "--summarize")[0]
+  end
+
+  def test_summary_does_not_report_plus_one_for_plus_ten
+    out, _ = process("+10\n", "--summarize")
+    assert_equal "Notes/Holes Used:\n  C \n +10\n", out[/Notes.*/m]
+  end
 end

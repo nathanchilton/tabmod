@@ -6,6 +6,7 @@ require "json"
   harp_type: "Melody Maker G",
   operation: "letters"
 }
+@notes_used = {}
 
 usage = "Translates harmonica tab indicators to letters
 Usage:
@@ -55,9 +56,8 @@ NOTE_PATTERN = /[+\-]\d+['o]*/
 
 def find_notes_used(line)
   # binding.pry
-  @notes_used ||= {}
-  @note_list.each do |note|
-    @notes_used[note] = true if line.include?(note)
+  line.scan(NOTE_PATTERN) do |note|
+    @notes_used[note] = true if @lookup_table.key?(note)
   end
 end
 
@@ -100,11 +100,13 @@ def mod_line(text)
   if @settings[:shift]
     # A single pass, so that a shifted note is never shifted again.
     translation = translation.gsub(NOTE_PATTERN) { |indicator| shift_note(indicator) }
+    # Summarize the notes as they appear in the shifted tab.
+    find_notes_used(translation)
   else
     @lookup_table.each_pair do |key, value|
       translation = translation.gsub(/(#{"\\" + key})(?=[^'o\d]+|$)/, value)
     end
-    find_notes_used(text)
+    find_notes_used(fix_assumed_direction(text))
   end
 # binding.pry
   translation
@@ -148,8 +150,7 @@ if @settings[:input_file]
         holes_used_string += " #{hole}" if @notes_used[hole]
       end
 
-      notes_used_string = mod_line(holes_used_string)
-      f.puts notes_used_string unless @settings[:shift]
+      f.puts mod_line(holes_used_string) unless @settings[:shift]
       f.puts holes_used_string
     end
   end
