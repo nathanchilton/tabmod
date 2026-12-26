@@ -119,4 +119,47 @@ class TabmodTest < Minitest::Test
   def test_diatonic_draw_two_keeps_the_following_character
     assert_equal " G B", translate("-2-3", "-d")[0]
   end
+
+  # #3
+  def test_one_is_not_matched_inside_ten
+    assert_equal " C   A   C  D", translate("+10 -10 +1 -1")[0]
+    assert_equal "X   +10' -1 +2", translate("+10 -10 +1 -1", "--shift=1")[0]
+    assert_equal " C   A   C  D", translate("+10 -10 +1 -1", "-d")[0]
+  end
+
+  def test_adjacent_and_chord_indicators_are_matched_whole
+    assert_equal "( C  A ) C D", translate("(+10-10)+1-1")[0]
+    assert_equal "(+10+10')-1+2", translate("(+10'-10)+1-1", "--shift=1")[0]
+  end
+
+  # #4
+  def test_listed_bends_are_translated_as_their_own_notes
+    assert_equal " F#   G  B    C ", translate("-2'' -2 +10' +10")[0]
+  end
+
+  def test_unlisted_bends_are_not_read_as_the_plain_note
+    line = "-2* -2** -2' -10* +10**"
+    assert_equal line, translate(line)[0]
+    assert_equal line, translate(line, "-d")[0]
+  end
+
+  def test_unlisted_bends_are_not_shifted_as_the_plain_note
+    out, err = translate("-2** -2", "--shift=1")
+    assert_equal "-2** +3", out
+    assert_includes err, "-2**"
+
+    assert_equal "-2** -3''", translate("-2** -2", "-d", "--shift=1")[0]
+  end
+
+  def test_summary_does_not_report_the_plain_note_for_a_bend
+    out, _ = process("-2**\n", "--summarize")
+    assert_equal "-2**\n-2**\n", out
+  end
+
+  def test_lyrics_are_unchanged
+    lyrics = "* ou-t under the sky *\nrock'n'roll, 100% \"live\"\n"
+    assert_equal lyrics, process(lyrics)[0]
+    assert_equal lyrics, process(lyrics, "--shift=1")[0]
+    assert_equal " C la-di-da\n+4 la-di-da\n", process("+4 la-di-da\n")[0]
+  end
 end

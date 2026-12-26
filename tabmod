@@ -51,8 +51,10 @@ OptionParser.new { |parser|
 @lookup_table = JSON.parse(File.read(File.join(__dir__, "harptab_note_lookup.json")))[@settings[:harp_type]]["note_list"]
 @note_list = @lookup_table.keys
 
-# A whole indicator, including bend marks, so "+1" never matches inside "+10".
-NOTE_PATTERN = /[+\-]\d+['o]*/
+# A whole indicator, including bend marks, so "+1" never matches inside "+10"
+# and "-2" never matches inside "-2**".  Each match is as long as possible and
+# is then looked up exactly.
+NOTE_PATTERN = /[+\-]\d+['o*]*/
 
 def find_notes_used(line)
   # binding.pry
@@ -87,24 +89,25 @@ def shift_note(indicator)
   end
 end
 
+# On a diatonic harp, -2 and +3 are the same note.
+# For the sake of simplicity, we're picking one,
+# so that the list of notes can easily be shifted up/down.
+def canonical(indicator)
+  diatonic = @settings[:harp_type].downcase.include?("diatonic")
+  diatonic && indicator == "-2" ? "+3" : indicator
+end
+
 def mod_line(text)
   translation = fix_assumed_direction(text)
 
-  # On a diatonic harp, -2 and +3 are the same note.
-  # For the sake of simplicity, we're picking one,
-  # so that the list of notes can easily be shifted up/down.
-  if @settings[:harp_type].downcase.include?("diatonic")
-    translation = translation.gsub(/-2(?!['o\d])/, "+3")
-  end
-
   if @settings[:shift]
     # A single pass, so that a shifted note is never shifted again.
-    translation = translation.gsub(NOTE_PATTERN) { |indicator| shift_note(indicator) }
+    translation = translation.gsub(NOTE_PATTERN) { |indicator| shift_note(canonical(indicator)) }
     # Summarize the notes as they appear in the shifted tab.
     find_notes_used(translation)
   else
-    @lookup_table.each_pair do |key, value|
-      translation = translation.gsub(/(#{"\\" + key})(?=[^'o\d]+|$)/, value)
+    translation = translation.gsub(NOTE_PATTERN) do |indicator|
+      @lookup_table.fetch(canonical(indicator), indicator)
     end
     find_notes_used(fix_assumed_direction(text))
   end
